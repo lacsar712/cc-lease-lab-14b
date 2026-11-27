@@ -14,10 +14,23 @@
     <div class="底"><button class="按钮 次" type="button" id="退出钮">退出</button></div>
   </aside>
   <main class="主区">
-    <header class="页头"><h1>租账规</h1><p>默认租期、心跳宽限与回收策略，影响申领与扫描逻辑。</p></header>
+    <header class="页头"><h1>租账规</h1><p>默认租期、心跳宽限与回收策略，影响申领与扫描逻辑；租户配额决定生效租约上限。</p></header>
     <section class="卷" id="规表单"></section>
     <button class="按钮 琥珀" type="button" id="保存规">保存规约</button>
     <p class="消息" id="规消息"></p>
+    <section class="卷">
+      <h2>租户配额</h2>
+      <div class="表单行">
+        <div class="项"><label>租户</label><input id="配额租户" placeholder="team-demo"/></div>
+        <div class="项"><label>生效租约上限</label><input id="配额值" type="number" min="0" value="1"/></div>
+        <button class="按钮 琥珀" type="button" id="保存配额">保存配额</button>
+      </div>
+      <p class="消息" id="配额消息"></p>
+      <table>
+        <thead><tr><th>租户</th><th>配额</th><th>生效数</th><th>拒收数</th><th>状态</th></tr></thead>
+        <tbody id="配额表"></tbody>
+      </table>
+    </section>
   </main>
   <script src="/js/pages/rules.js"></script>
 </body>

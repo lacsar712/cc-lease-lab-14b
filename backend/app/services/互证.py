@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.db import 连接
-from app.services import 校验, 说明
+from app.services import 配额, 校验, 说明
 
 
 def 跑一次() -> dict:
@@ -33,6 +33,13 @@ def 跑一次() -> dict:
         ).fetchall()
         if 待生效过期:
             差异.append("待生效但已过期: " + ",".join(r["租约号"] for r in 待生效过期))
+
+        # 配额核对走独立两轨：放行册、拒收册与租约实轨分列读取，
+        # 绝不并成单表回读，避免把拒收影子错当配额内合法、或把同一约加两次。
+        配额核对, 配额差异 = 配额.核账()
+        差异.extend(配额差异)
+        配额全对齐 = len(配额差异) == 0
+
         对齐 = len(差异) == 0
         结论 = "租账互证通过" if 对齐 else "租账互证发现差异"
         摘要 = "；".join(差异) if 差异 else "资源池占用与租约台账一致"
@@ -59,6 +66,8 @@ def 跑一次() -> dict:
             "待回收数": 待回收,
             "池已占合计": 池已占合计,
             "按租约计占用": 占用按租约,
+            "配额核对": 配额核对,
+            "配额全对齐": 配额全对齐,
         }
         return 明细
     finally:

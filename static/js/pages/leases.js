@@ -38,6 +38,22 @@ async function 刷新租约() {
   });
 }
 
+async function 刷新配额表() {
+  const rows = await 租约台.getJSON('/api/配额');
+  const tb = document.getElementById('配额表');
+  tb.innerHTML = '';
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + 租约台.安全文本(r.租户) + '</td>' +
+      '<td>' + 租约台.安全文本(r.配额 == null ? '未设' : r.配额) + '</td>' +
+      '<td>' + 租约台.安全文本(r.生效数) + '</td>' +
+      '<td>' + 租约台.安全文本(r.拒收数) + '</td>' +
+      '<td>' + (r.已满 ? '<span class="徽章 已回收">配额已满</span>' : '<span class="徽章 已续约">可申领</span>') + '</td>';
+    tb.appendChild(tr);
+  }
+}
+
 document.getElementById('申领钮').onclick = async () => {
   const msg = document.getElementById('申领消息');
   try {
@@ -49,8 +65,12 @@ document.getElementById('申领钮').onclick = async () => {
     });
     msg.textContent = '已申领 ' + row.租约号 + ' 状态 ' + row.状态;
     await 刷新租约();
+    await 刷新配额表();
   } catch (e) {
-    msg.textContent = e.message;
+    // 满配额拒收：页面直写"配额已满已拒"，与核验口径一致。
+    msg.textContent = '配额已满已拒：' + e.message;
+    await 刷新租约();
+    await 刷新配额表();
   }
 };
 
@@ -59,3 +79,4 @@ document.getElementById('状态筛').onchange = () => 刷新租约();
 
 填池下拉(document.getElementById('申领池'));
 刷新租约();
+刷新配额表();

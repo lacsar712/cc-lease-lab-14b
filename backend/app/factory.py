@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import seed
-from app.services import 会话, 互证, 回收, 台账, 夹具, 租约, 续约, 说明, 资源
+from app.services import 会话, 互证, 回收, 台账, 夹具, 配额, 租约, 续约, 说明, 资源
 
 _STATIC = Path(__file__).resolve().parent / "static"
 端口 = int(os.environ.get("端口", "8600"))
@@ -97,6 +97,18 @@ def create_app() -> FastAPI:
         body = await request.json()
         try:
             return 说明.改租账规(body)
+        except ValueError as e:
+            return JSONResponse({"错误": str(e)}, status_code=400)
+
+    @app.get("/api/配额")
+    def api_配额列表():
+        return 配额.租户视图()
+
+    @app.post("/api/配额")
+    async def api_配额设置(request: Request):
+        body = await request.json()
+        try:
+            return 配额.设配额(body.get("租户"), body.get("配额"))
         except ValueError as e:
             return JSONResponse({"错误": str(e)}, status_code=400)
 

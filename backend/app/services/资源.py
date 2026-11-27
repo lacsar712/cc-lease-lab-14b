@@ -83,40 +83,60 @@ def 改启用(池键: str, 启用: bool) -> dict:
 
 
 def 预占一格(池键: str) -> None:
+    """单连接便捷入口；事务型调用请用 预占一格入(conn, 池键)。"""
     conn = 连接()
     try:
-        row = conn.execute(
-            "SELECT 容量,已占,启用 FROM 资源池 WHERE 池键=?", (池键,)
-        ).fetchone()
-        if not row:
-            raise ValueError("无此资源池")
-        if not int(row["启用"]):
-            raise ValueError("资源池未启用")
-        已占 = int(row["已占"])
-        容量 = int(row["容量"])
-        规 = 说明.租账规()
-        if 规.get("允许超额申领") != "1" and 已占 >= 容量:
-            raise ValueError("资源池已满")
-        conn.execute(
-            "UPDATE 资源池 SET 已占=已占+1, 更新时=? WHERE 池键=?",
-            (校验.此刻(), 池键),
-        )
+        conn.execute("BEGIN IMMEDIATE")
+        预占一格入(conn, 池键)
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
+
+
+def 预占一格入(conn, 池键: str) -> None:
+    """在调用方事务内原子占格：容量校验与自增合并为一条条件 UPDATE。"""
+    row = conn.execute(
+        "SELECT 容量,已占,启用 FROM 资源池 WHERE 池键=?", (池键,)
+    ).fetchone()
+    if not row:
+        raise ValueError("无此资源池")
+    if not int(row["启用"]):
+        raise ValueError("资源池未启用")
+    容量 = int(row["容量"])
+    规 = 说明.租账规()
+    若超额允许 = 规.get("允许超额申领") == "1"
+    现在 = 校验.此刻()
+    if 若超额允许:
+        cur = conn.execute(
+            "UPDATE 资源池 SET 已占=已占+1, 更新时=? WHERE 池键=?",
+            (现在, 池键),
+        )
+    else:
+        cur = conn.execute(
+            "UPDATE 资源池 SET 已占=已占+1, 更新时=? WHERE 池键=? AND 已占 < ?",
+            (现在, 池键, 容量),
+        )
+    if cur.rowcount != 1:
+        raise ValueError("资源池已满")
 
 
 def 释放一格(池键: str) -> None:
     conn = 连接()
     try:
-        row = conn.execute("SELECT 已占 FROM 资源池 WHERE 池键=?", (池键,)).fetchone()
-        if not row:
-            return
-        已占 = max(0, int(row["已占"]) - 1)
-        conn.execute(
-            "UPDATE 资源池 SET 已占=?, 更新时=? WHERE 池键=?",
-            (已占, 校验.此刻(), 池键),
-        )
+        释放一格入(conn, 池键)
         conn.commit()
     finally:
         conn.close()
+
+
+def 释放一格入(conn, 池键: str) -> None:
+    row = conn.execute("SELECT 已占 FROM 资源池 WHERE 池键=?", (池键,)).fetchone()
+    if not row:
+        return
+    conn.execute(
+        "UPDATE 资源池 SET 已占=max(0,已占-1), 更新时=? WHERE 池键=?",
+        (校验.此刻(), 池键),
+    )
